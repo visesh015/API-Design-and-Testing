@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
+    "test:health": "vitest run backend/tests/api/health.test.js",
     "test:policies": "vitest run backend/tests/api/policies"
   },
   "devDependencies": {

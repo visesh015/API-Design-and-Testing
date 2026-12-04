@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { API_BASE_URL, ENDPOINTS, REQUEST_TIMEOUT_MS } from "./config.js";
+import { API_BASE_URL, ENDPOINTS, REQUEST_TIMEOUT_MS } from "./policies/config.js";
 
-describe("Policies Integration Gateway - Health API (GET /health)", () => {
+describe("Integration Gateway - Health API (GET /health)", () => {
   it("GET /health returns 200 OK with service health status", async () => {
     const response = await fetch(`${API_BASE_URL}${ENDPOINTS.health}`, {
       method: "GET",

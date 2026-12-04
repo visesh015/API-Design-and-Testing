@@ -1,108 +1,36 @@
-# Shared Components Root
+# Shared Infrastructure
 
-## 1. What Is This Folder?
+## Purpose
 
-The `shared` package contains domain-agnostic, reusable technical infrastructure components used across the Employee Management Portal backend.
+The `backend/shared/` package provides domain-agnostic cross-cutting technical components intended for reuse by domain modules and the Integration Gateway.
 
-## 2. Why Do We Need It?
+## Folder Contents
 
-Centralizing technical cross-cutting concerns (database sessions, authentication verification, configuration, middleware, standard exception handling) eliminates boilerplate and ensures uniform security and error standards.
+| Subfolder | Intended Responsibility | Status |
+|---|---|---|
+| `audit/` | `audit_service.py`, `audit_repository.py` — immutable business audit trail logging | Placeholder (`0` bytes) |
+| `config/` | `settings.py` — typed environment configuration via Pydantic settings | Placeholder (`0` bytes) |
+| `database/` | `base_model.py`, `connection.py`, `session.py` — SQLAlchemy engine, `AsyncSession` `get_db()`, and `BaseModel` | Placeholder (`0` bytes) |
+| `exceptions/` | `base_exception.py`, `exception_handlers.py` — shared exception hierarchy and global FastAPI handlers | Placeholder (`0` bytes) |
+| `helpers/` | `datetime_helper.py`, `validation_helper.py` — pure UTC/ISO datetime and string validation helpers | Placeholder (`0` bytes) |
+| `middleware/` | `request_context.py`, `access_logging.py`, `error_middleware.py` — request IDs, access logs, and fail-safe 500 handling | Placeholder (`0` bytes) |
+| `schemas/` | `success_response.py`, `error_response.py`, `pagination.py` — standard API response and pagination envelopes | Placeholder (`0` bytes) |
+| `security/` | `jwt_handler.py`, `authentication.py`, `authorization.py` — Firebase/JWT verification and role/scope guards | Placeholder (`0` bytes) |
 
-## 3. Main Responsibility
+## Key Responsibilities (Planned vs. Current)
 
-Providing foundational technical services, base classes, middleware, security utilities, and common schemas.
+- **Authentication & authorization (`security/`)**: Planned Firebase/JWT verification (`get_current_user`, `require_role`, `require_scope`). Currently, `Policies` implements isolated local mock bearer authentication in `backend/modules/Policies/dependencies.py`.
+- **Configuration (`config/`)**: Planned centralized `Settings` model. Currently, `Policies` reads `APP_ENV` and `EMP_ENABLE_MOCK_AUTH` via `os.getenv`.
+- **Database connections (`database/`)**: Planned SQLAlchemy async engine, pool, `get_db()` dependency, and shared `BaseModel`. Currently unimplemented; `Policies` uses an in-memory repository.
+- **Common exceptions & utilities (`exceptions/`, `schemas/`, `middleware/`, `audit/`, `helpers/`)**: Planned global error envelopes, request context middleware, audit logging, and stateless helpers. Currently, `Policies` defines module-local exceptions (`backend/modules/Policies/exceptions.py`), error envelopes, and in-memory audit/transaction stubs.
 
-## 4. How It Works
+## Rules for Reusable Code
 
-Shared packages are imported by domain modules and the integration gateway. Modules depend inward on Shared, while Shared maintains zero dependencies on business modules.
+- Keep all `shared/` code strictly domain-agnostic (no Attendance, Employees, Leave, Holidays, WFH, Policies, or Engagement business rules).
+- Never import from `backend/modules/` or `backend/integration/` inside `backend/shared/`.
+- Never hardcode credentials, tokens, or secrets; mask sensitive headers and payloads in logs and error responses.
 
-## 5. What This Folder Contains
+## Current Status
 
-| Item        | Type   | Purpose                                                                             | Required/Optional |
-|-------------|--------|-------------------------------------------------------------------------------------|-------------------|
-| __init__.py | File   | Package initialization marker                                                       | Required          |
-| audit       | Folder | Business auditing infrastructure (audit service, audit repository)                  | Required          |
-| config      | Folder | Application settings and environment variable loading                               | Required          |
-| database    | Folder | SQLAlchemy database engine, async session factory, and declarative base model       | Required          |
-| exceptions  | Folder | Shared base exceptions and global FastAPI exception handlers                        | Required          |
-| helpers     | Folder | Generic datetime and string validation utility functions                            | Required          |
-| middleware  | Folder | HTTP request processing middleware (request ID, access logging, error containment)  | Required          |
-| schemas     | Folder | Standard API response envelopes (success, error, pagination)                        | Required          |
-| security    | Folder | Firebase/JWT verification, token parsing, and role/scope authorization dependencies | Required          |
-
-## 6. File Responsibilities
-
-| File        | What It Does                    | What It Contains      | Input | Output | Called By      | Calls |
-|-------------|---------------------------------|-----------------------|-------|--------|----------------|-------|
-| __init__.py | Initializes the shared package. | Empty package marker. | None  | None   | Python runtime | None  |
-
-## 7. Allowed Responsibilities
-
-- Technical infrastructure, base classes, and configuration.
-- Standard API response envelopes and error handling.
-- Cross-cutting security and database session providers.
-
-## 8. Boundaries
-
-- Must not contain domain business logic for Attendance, Leave, Employees, or WFH.
-- Must not import any code from `backend/modules` or `backend/integration`.
-- Must not become a catch-all dumping ground for unclassified code.
-
-## 9. Connection With Other Layers
-
-- Called by: All domain modules (`backend/modules/*`), Integration Gateway (`backend/integration`).
-- Calls: External libraries (FastAPI, SQLAlchemy, Pydantic, HTTPX, PyJWT).
-- Allowed: Inward dependency from modules to Shared.
-- Prohibited: Outward dependency from Shared to modules.
-
-## 10. Data Flow
-
-Receives configuration values and technical context; provides database sessions, user identity, and standard envelopes.
-
-## 11. Validation Responsibility
-
-Shared validation helpers validate common technical formats (ISO dates, email strings).
-
-## 12. Authentication and Authorization
-
-Houses authentication token verification and role parsing dependencies used by all routers.
-
-## 13. Error Handling
-
-Houses global exception handlers that translate domain exceptions into standard error envelopes.
-
-## 14. Transaction Responsibility
-
-Houses the SQLAlchemy session factory and session lifecycle management (`session.py`).
-
-## 15. Logging and Auditing
-
-Provides the distinction and infrastructure for both technical logging and business auditing.
-
-## 16. Naming Convention
-
-Files: `snake_case.py`. Classes: `PascalCase`. Variables: `snake_case`.
-
-## 17. When to Add a New File
-
-When a genuinely project-wide technical capability is required by multiple independent modules.
-
-## 18. Common Mistakes
-
-- Placing business rules inside shared helpers.
-- Importing domain modules into shared components, creating circular dependencies.
-
-## 19. Related Folders
-
-- [Backend Root](../README.md)
-- [Audit](audit/README.md)
-- [Config](config/README.md)
-- [Database](database/README.md)
-- [Exceptions](exceptions/README.md)
-- [Middleware](middleware/README.md)
-- [Security](security/README.md)
-
-## 20. Review Checklist
-
-- [ ] Are there zero imports of business modules anywhere in shared?
-- [ ] Is all code strictly domain-agnostic?
+- **Implemented**: None (only package `__init__.py` and placeholder source files exist, all `0` bytes).
+- **Pending**: All `shared/` submodules are awaiting implementation.

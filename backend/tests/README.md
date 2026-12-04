@@ -1,104 +1,68 @@
-# Tests Root
+# Backend Tests
 
-## 1. What Is This Folder?
+## Purpose
 
-The centralized automated test suite for the Employee Management Portal backend.
+The `backend/tests/` directory contains automated tests for the backend, organized by test boundary.
 
-## 2. Why Do We Need It?
+## Folder Structure
 
-It provides comprehensive quality assurance, regression prevention, and validation of business rules and API contracts.
+```text
+backend/tests/
+├── api/                # HTTP endpoint tests (health.test.js + policies/ active; others are placeholders)
+│   ├── health.test.js  # Overall Integration Gateway health check (GET /health)
+│   ├── attendance/
+│   ├── employees/
+│   ├── holidays/
+│   ├── integration/
+│   ├── leave/
+│   ├── policies/       # Active Vitest suite: config.js, test-data.js, policy_category.test.js
+│   └── wfh/
+├── contract/           # Inter-module client-provider contract tests (placeholder)
+├── end_to_end/         # Full workflows through the Integration Gateway (placeholder)
+├── integration/        # Multi-component + real database tests (placeholder)
+└── unit/               # Isolated service/helper unit tests (placeholders for attendance, employees, holidays, leave, wfh)
+```
 
-## 3. Main Responsibility
+## Test Layers
 
-Housing all test suites categorized by test level: unit, api, integration, contract, and end-to-end.
+- **Unit testing (`unit/`)**: Planned isolated tests for module services and helpers using mocked repositories and clients (no DB or network). Currently `.gitkeep` placeholders.
+- **API testing (`api/`)**: Black-box HTTP tests verifying status codes, headers, auth, validation, conflicts, and idempotency using **Vitest** and native `fetch()`:
+  - `api/health.test.js`: Overall Integration Gateway `GET /health` check (`1` test)
+  - `api/policies/policy_category.test.js`: `POL-API-014` `POST /api/v1/policy-categories` (`39` tests)
+- **Integration testing (`integration/`, `contract/`, `end_to_end/`)**: Planned tests for database transactions, inter-module contracts, and end-to-end flows. Currently `.gitkeep` placeholders.
 
-## 4. How It Works
+## Naming Conventions
 
-Tests are organized into five distinct directories by testing scope:
-- `unit/`: Fast, isolated tests for services and helpers with mocked dependencies.
-- `api/`: Black-box HTTP tests verifying controller routes, status codes, and schemas.
-- `integration/`: Multi-component tests verifying service + repository + real database interaction.
-- `contract/`: Verification of client-provider schema contracts between modules.
-- `end_to_end/`: Complete user workflows through the Integration gateway.
+- **Active Vitest API tests**: `<feature>.test.js` (e.g., `policy_category.test.js`, `health.test.js`).
+- **Planned Pytest suites**: `test_<feature>.py` files and `test_<behavior>_<expected>` functions.
 
-## 5. What This Folder Contains
+## Test Execution Commands
 
-| Item        | Type   | Purpose                                                                         | Required/Optional |
-|-------------|--------|---------------------------------------------------------------------------------|-------------------|
-| api         | Folder | HTTP-level endpoint tests covering status codes and request/response validation | Required          |
-| contract    | Folder | Consumer-driven contract tests for inter-module HTTP client interfaces          | Required          |
-| end_to_end  | Folder | Cross-service user journey tests through the Integration Gateway                | Required          |
-| integration | Folder | Multi-component tests using real database sessions                              | Required          |
-| unit        | Folder | Isolated business logic and calculation tests with mocked repositories          | Required          |
+Start the FastAPI backend first on `http://127.0.0.1:8000` with `APP_ENV=local` and `EMP_ENABLE_MOCK_AUTH=true` (see [backend/README.md](../README.md#starting-the-server)), then run from the repository root (`npm install` required once):
 
-## 6. File Responsibilities
+```powershell
+# Run all configured Vitest tests (40 tests across 2 files)
+npm test
 
-| File | What It Does | What It Contains | Input | Output | Called By | Calls |
-|------|--------------|------------------|-------|--------|-----------|-------|
+# Run overall health check test (1 test)
+npm run test:health
+npx vitest run backend/tests/api/health.test.js --reporter=verbose
 
-## 7. Allowed Responsibilities
+# Run Policies API tests (39 tests)
+npm run test:policies
+npm run test:policies -- --reporter=verbose
+npx vitest run backend/tests/api/policies/policy_category.test.js --reporter=verbose
+```
 
-Test cases, fixtures, mock factories, and test assertion helpers.
+Note: Only the Vitest suite above is currently implemented; `pytest` is not yet configured.
 
-## 8. Boundaries
+## Mock Data Isolation
 
-- Must not be imported by production application code.
-- Must not execute destructive actions against shared or production databases.
-- Must not include committed credentials or API keys.
+- **Localhost & environment guard (`api/policies/config.js`)**: Refuses to run unless `TEST_ENV=local` and `API_BASE_URL` targets `127.0.0.1`, `localhost`, or `::1` (default `http://127.0.0.1:8000`, timeout `5000` ms).
+- **Mock bearer tokens**: `config.js` maps `POLICY_TEST_*` env vars with local fallbacks matching `backend/modules/Policies/dependencies.py` (`mock-hr-authorized-token`, `mock-hr-other-org-token`, `mock-hr-no-permission-token`, `mock-employee-token`, `mock-admin-token`, `mock-super-admin-token`, `unknown-invalid-token`).
+- **Collision-free test data (`api/policies/test-data.js`)**: Uses unique name/key generators (`createUniqueCategoryName`, `createExactLengthCategoryName`, `createOneCharCategoryCandidates`, `createUniqueIdempotencyKey`) for creation tests and fixed fixtures only for deterministic conflict/validation cases.
+- **State reset**: No delete endpoint exists. Restart the Uvicorn server to clear test-created records and idempotency keys from `InMemoryPolicyCategoryRepository`, resetting to the two seeded categories (`"Code of Conduct"` in Org A and `"Leave"` in Org B).
 
-## 9. Connection With Other Layers
+## Future Database Testing Requirements
 
-- Called by: Pytest runner / CI/CD pipelines.
-- Calls: Backend modules, integration, and shared code.
-- Prohibited: Application code importing test code.
-
-## 10. Data Flow
-
-Enters: Test fixtures and mock inputs. Leaves: Assertions, test reports, and code coverage metrics.
-
-## 11. Validation Responsibility
-
-Validates system behavior against architectural and business specifications.
-
-## 12. Authentication and Authorization
-
-Uses mock authentication tokens and test user fixtures.
-
-## 13. Error Handling
-
-Pytest captures assertions and unexpected exceptions, generating detailed failure reports.
-
-## 14. Transaction Responsibility
-
-Tests typically run inside rolled-back database transactions to ensure test isolation.
-
-## 15. Logging and Auditing
-
-Test runner captures standard output and log streams for diagnostics.
-
-## 16. Naming Convention
-
-Files: `test_<feature>.py`. Functions: `test_<behavior>_<expected_result>`.
-
-## 17. When to Add a New File
-
-When adding new test levels or shared pytest plugins.
-
-## 18. Common Mistakes
-
-- Conflating unit tests with integration tests by querying real databases in unit tests.
-- Writing tests that depend on state left behind by other tests.
-
-## 19. Related Folders
-
-- [Backend Root](../README.md)
-- [Unit Tests](unit/README.md)
-- [API Tests](api/README.md)
-- [Integration Tests](integration/README.md)
-- [Contract Tests](contract/README.md)
-- [End-to-End Tests](end_to_end/README.md)
-
-## 20. Review Checklist
-
-- [ ] Are test suites strictly segregated by testing boundary?
-- [ ] Are all tests independent and repeatable?
+Once PostgreSQL and `shared/database/` are implemented, `integration/` tests should run against a dedicated test database or container using per-test rolled-back transactions so tests remain isolated and never mutate `DEV` or `PROD` data.

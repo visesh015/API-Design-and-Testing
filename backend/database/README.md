@@ -1,91 +1,41 @@
-# Database Root
+# Database
 
-## 1. What Is This Folder?
+## Purpose
 
-The central database configuration and migration orchestration directory for the backend.
+The `backend/database/` folder is the central workspace for Alembic configuration and PostgreSQL schema migrations.
 
-## 2. Why Do We Need It?
+## Folder Contents
 
-It houses the Alembic migration environment and configuration required to manage PostgreSQL schema evolutions centrally.
+```text
+backend/database/
+├── alembic.ini                 # Alembic configuration (empty placeholder)
+├── README.md                   # Database documentation
+└── migrations/
+    ├── env.py                  # Alembic migration runner (empty placeholder)
+    ├── script.py.mako          # Revision template (empty placeholder)
+    └── versions/
+        └── .gitkeep            # Versioned migration scripts directory
+```
 
-## 3. Main Responsibility
+## Responsibilities
 
-Configuring Alembic database connection parameters and hosting migration scripts.
+- **Primary PostgreSQL database**: Planned V1 relational store shared across modules, with each module logically owning its own tables.
+- **Alembic configuration and migrations**: `alembic.ini` and `migrations/env.py` will load `DATABASE_URL` and shared `BaseModel` metadata to generate and apply versioned DDL scripts in `migrations/versions/`.
+- **Where developers define database changes**: Define SQLAlchemy models inside each module's `models/` folder (e.g., `backend/modules/<module>/models/`), then generate a versioned Alembic revision in `migrations/versions/`. Never edit already-applied revisions or hardcode credentials in `alembic.ini`.
 
-## 4. How It Works
+## Migration Commands
 
-Alembic reads configuration from `alembic.ini` and executes migration logic in `migrations/env.py`. Although migrations are run centrally, code-first development guarantees that each module defines its own models and maintains logical ownership over its tables.
+Migration execution commands are **not currently supported**. `alembic.ini`, `migrations/env.py`, `migrations/script.py.mako`, `backend/shared/database/*`, and `backend/scripts/run_migrations.py` are all empty placeholders.
 
-## 5. What This Folder Contains
+## Current Status
 
-| Item        | Type   | Purpose                                                                           | Required/Optional |
-|-------------|--------|-----------------------------------------------------------------------------------|-------------------|
-| alembic.ini | File   | Alembic configuration file specifying database URL and migration script locations | Required          |
-| migrations  | Folder | Alembic migration environment, templates, and versioned revisions                 | Required          |
+- **PostgreSQL is not yet configured.**
+- The only implemented feature (`POL-API-014` in `backend/modules/Policies/`) uses `InMemoryPolicyCategoryRepository` (`backend/modules/Policies/repositories/create_policy_category_repository.py`), which stores records in memory per process.
 
-## 6. File Responsibilities
+## Future DEV and TEST Requirements
 
-| File        | What It Does                                                                              | What It Contains              | Input       | Output                   | Called By   | Calls |
-|-------------|-------------------------------------------------------------------------------------------|-------------------------------|-------------|--------------------------|-------------|-------|
-| alembic.ini | Configures Alembic migration environment settings (Placeholder — Implementation Pending). | INI configuration directives. | Alembic CLI | Configuration parameters | Alembic CLI | None  |
+When database integration is implemented:
 
-## 7. Allowed Responsibilities
-
-Database migration configuration and migration script definitions.
-
-## 8. Boundaries
-
-- Must not contain application route handlers or business logic.
-- Must not bypass Alembic to execute raw unversioned schema modifications.
-
-## 9. Connection With Other Layers
-
-- Called by: Alembic CLI and migration scripts (`backend/scripts/run_migrations.py`).
-- Calls: PostgreSQL database.
-
-## 10. Data Flow
-
-Enters: Migration commands and model metadata. Leaves: DDL executions against PostgreSQL.
-
-## 11. Validation Responsibility
-
-Validates schema changes against existing database state during migration dry-runs.
-
-## 12. Authentication and Authorization
-
-Database administrative credentials used strictly during migration execution.
-
-## 13. Error Handling
-
-Alembic rolls back failed DDL migrations in databases supporting transactional DDL.
-
-## 14. Transaction Responsibility
-
-Manages transactional DDL execution during database upgrades.
-
-## 15. Logging and Auditing
-
-Logs migration upgrade/downgrade execution history in `alembic_version` table.
-
-## 16. Naming Convention
-
-INI files: lowercase. Migration files: `<timestamp_or_revision>_<description>.py`.
-
-## 17. When to Add a New File
-
-When configuring multi-database routing or custom migration hooks.
-
-## 18. Common Mistakes
-
-Hardcoding production database passwords inside `alembic.ini`.
-
-## 19. Related Folders
-
-- [Backend Root](../README.md)
-- [Migrations](migrations/README.md)
-- [Shared Database](../shared/database/README.md)
-
-## 20. Review Checklist
-
-- [ ] Does `alembic.ini` dynamically read `DATABASE_URL` from environment variables?
-- [ ] Are all schema migrations strictly versioned?
+- Provide `DATABASE_URL` via environment variables for `DEV` and `TEST` environments (never commit credentials).
+- Configure `migrations/env.py` to import all module SQLAlchemy models via `shared/database/base_model.py`.
+- Use an isolated test database (or container) with per-test transaction rollbacks for `backend/tests/integration/` so tests do not mutate `DEV` data or leak state.

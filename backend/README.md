@@ -1,109 +1,86 @@
-# Backend Root
+# Backend
 
-## 1. What Is This Folder?
+## Purpose
 
-The core server-side API application root for the Employee Management Portal.
+The `backend/` directory houses the FastAPI server, Integration Gateway, domain modules, shared infrastructure, database migration setup, scripts, and automated tests.
 
-## 2. Why Do We Need It?
+## Architecture
 
-It orchestrates the entire server-side architecture, encapsulating business modules, integration gateways, shared libraries, database migrations, and automated tests.
+The backend uses a service-based modular monolith layout:
 
-## 3. Main Responsibility
+- **Integration Gateway (`integration/`)**: Main FastAPI entry point (`integration/main.py`) and planned BFF aggregation layer.
+- **Domain Modules (`modules/`)**: Seven isolated domain modules (`attendance`, `employees`, `engagement`, `holidays`, `leave`, `Policies`, `wfh`).
+- **Shared (`shared/`)**: Planned cross-cutting infrastructure (auth, config, database, exceptions, middleware, schemas, audit, helpers).
+- **Database (`database/`)**: Planned Alembic configuration and migrations for PostgreSQL.
+- **Tests (`tests/`)**: Automated test suites (currently Vitest HTTP API tests for `Policies`).
 
-Housing all server-side Python components, configuration files, and application entry points.
+## Requirements
 
-## 4. How It Works
+- **Python**: 3.14+
+- **Python packages**: `fastapi==0.165.1`, `uvicorn`, `opentelemetry-api==1.45.0`
+  - Note: `pyproject.toml` is currently an empty placeholder, so dependencies are installed directly into a virtual environment.
+  - Pinning `opentelemetry-api==1.45.0` avoids a `TypeError` in `fastapi==0.165.1` telemetry (`_logs.get_logger`) with `opentelemetry-api==1.46.0`.
 
-The backend follows a service-based modular monorepo architecture. Incoming requests enter through `integration/` or module endpoints in `modules/`, leverage shared utilities in `shared/`, and persist state to PostgreSQL using SQLAlchemy models and Alembic migrations in `database/`.
+## Virtual Environment Setup
 
-Environment Tiering:
-- Local: Individual developer machine (SQLite/local Postgres, debug logging).
-- DEV: Shared development environment (continuous integration deployments).
-- QA: Quality assurance environment (automated regression and QA testing).
-- UAT: Business acceptance testing environment (client validation).
+From the repository root:
 
-## 5. What This Folder Contains
+```powershell
+uv venv .venv
+uv pip install --python .venv\Scripts\python.exe fastapi==0.165.1 uvicorn opentelemetry-api==1.45.0
+```
 
-| Item           | Type   | Purpose                                                                      | Required/Optional |
-|----------------|--------|------------------------------------------------------------------------------|-------------------|
-| .env.example   | File   | Template declaring all required environment variables with safe placeholders | Required          |
-| pyproject.toml | File   | Python project build configuration, dependencies, and tool settings          | Required          |
-| README.md      | File   | Backend documentation and architecture guide                                 | Required          |
-| database       | Folder | Central database configuration and Alembic migration files                   | Required          |
-| docs           | Folder | Architectural specifications, standards, and documentation manifest          | Required          |
-| integration    | Folder | Frontend-facing Integration Gateway and composite aggregation service        | Required          |
-| modules        | Folder | Autonomous business domain modules (Attendance, Employees, Leave, etc.)      | Required          |
-| scripts        | Folder | Operational, migration, and development bootstrap scripts                    | Required          |
-| shared         | Folder | Reusable cross-cutting technical components (security, db, config)           | Required          |
-| tests          | Folder | Automated test suite (unit, api, integration, contract, end-to-end)          | Required          |
+(Or with standard `venv`/`pip`: `python -m venv .venv` and `.venv\Scripts\pip install fastapi==0.165.1 uvicorn opentelemetry-api==1.45.0`.)
 
-## 6. File Responsibilities
+## Environment Variables
 
-| File           | What It Does                                                                            | What It Contains                              | Input                  | Output                 | Called By         | Calls |
-|----------------|-----------------------------------------------------------------------------------------|-----------------------------------------------|------------------------|------------------------|-------------------|-------|
-| .env.example   | Declares all required environment variables (Placeholder — Implementation Pending).     | Safe variable templates without real secrets. | None                   | Template reference     | Developers, CI/CD | None  |
-| pyproject.toml | Project build specification and dependency list (Placeholder — Implementation Pending). | Package metadata and tool configs.            | Python packaging tools | Installed dependencies | Poetry / Pip      | None  |
-| README.md      | Documents the backend architecture and directory structure.                             | Markdown documentation.                       | None                   | Documentation          | Developers        | None  |
+`.env.example` is currently an empty placeholder. Local mock authentication in `modules/Policies/dependencies.py` requires:
 
-## 7. Allowed Responsibilities
+- `APP_ENV=local`
+- `EMP_ENABLE_MOCK_AUTH=true`
 
-Declaring backend-wide dependencies, project metadata, and top-level directory layout.
+Without these variables, authenticated endpoints return `503 SERVICE_UNAVAILABLE`.
 
-## 8. Boundaries
+## Starting the Server
 
-- Must not contain business domain logic directly in the backend root.
-- Must not contain real passwords, Firebase keys, or production database URLs.
+Run from `backend/`:
 
-## 9. Connection With Other Layers
+```powershell
+Set-Location backend
+$env:APP_ENV = "local"
+$env:EMP_ENABLE_MOCK_AUTH = "true"
+..\.venv\Scripts\python.exe -m uvicorn integration.main:app --host 127.0.0.1 --port 8000
+```
 
-- Contains: `modules/`, `integration/`, `shared/`, `database/`, `tests/`, `docs/`, `scripts/`.
-- Called by: Frontend and external API callers.
+Interactive OpenAPI docs are available at `http://127.0.0.1:8000/docs`.
 
-## 10. Data Flow
+## Health Check
 
-HTTP Request → Integration Gateway → Domain Modules → PostgreSQL Primary Database.
+```powershell
+Invoke-RestMethod -Uri "http://127.0.0.1:8000/health"
+```
 
-## 11. Validation Responsibility
+Expected response (`200 OK`):
 
-Request schemas at boundaries; business validation in domain services.
+```json
+{"status": "ok"}
+```
 
-## 12. Authentication and Authorization
+## Basic API Development Flow
 
-Token verification via shared security; route authorization per endpoint.
+1. Define Pydantic request/response schemas in `<module>/schemas/`.
+2. Define domain models in `<module>/models/` and persistence in `<module>/repositories/`.
+3. Implement business logic and validation in `<module>/services/`.
+4. Expose FastAPI routes in `<module>/controllers/` and wire dependencies/exceptions.
+5. Export an `APIRouter` in `<module>/main.py` and register it in `integration/main.py`.
+6. Add API tests under `tests/api/` and verify against the running server.
 
-## 13. Error Handling
+## Backend Folders
 
-Centralized exception handling producing standard `ErrorResponse` envelopes.
-
-## 14. Transaction Responsibility
-
-One primary PostgreSQL database for V1. Logical table ownership per module.
-
-## 15. Logging and Auditing
-
-Technical logging for engineers; business auditing for compliance.
-
-## 16. Naming Convention
-
-Packages: `snake_case`. Classes: `PascalCase`. Modules: `snake_case`.
-
-## 17. When to Add a New File
-
-Only during major project-wide architectural refactoring.
-
-## 18. Common Mistakes
-
-Mixing domain business logic into the root backend package.
-
-## 19. Related Folders
-
-- [Modules Root](modules/README.md)
+- [Database](database/README.md)
+- [Documentation](docs/README.md)
 - [Integration Gateway](integration/README.md)
-- [Shared Components](shared/README.md)
-- [Database Migrations](database/migrations/README.md)
-- [Documentation Manifest](docs/documentation-manifest.md)
-
-## 20. Review Checklist
-
-- [ ] Are all dependencies cleanly partitioned in `pyproject.toml`?
-- [ ] Are secrets strictly omitted from `.env.example`?
+- [Domain Modules](modules/README.md)
+- [Scripts](scripts/README.md)
+- [Shared Infrastructure](shared/README.md)
+- [Tests](tests/README.md)
